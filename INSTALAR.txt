@@ -1,0 +1,23 @@
+PixelLab 1.0.0: como instalar
+=============================
+
+Debian e Ubuntu (i386 e x86_64): pixellab_1.0.0_all.deb
+    sudo apt install ./pixellab_1.0.0_all.deb
+  O apt baixa sozinho as dependências (python3-pyqt5, python3-numpy, python3-pil).
+  Serve para Debian 10 a 13 e Ubuntu 18.04 ou mais novo (i386 só até o Ubuntu 18.04).
+  Remover: sudo apt remove pixellab
+
+FreeBSD 14 e 15 (i386 e amd64): pixellab-1.0.0.pkg
+  Jeito fácil (instala as dependências e o pacote):
+    sudo sh instalar-freebsd.sh pixellab-1.0.0.pkg
+  Ou à mão:
+    sudo pkg install py312-qt5-pyqt py312-numpy py312-pillow
+    sudo pkg add pixellab-1.0.0.pkg
+  Remover: sudo pkg delete pixellab
+
+Código-fonte e instalador universal: pixellab-1.0.0-fonte.tar.gz
+    tar xzf pixellab-1.0.0-fonte.tar.gz && cd pixellab-1.0.0
+    sudo sh install.sh        (ou ./install.sh --user, sem sudo)
+
+Depois de instalar, abra pelo menu de aplicativos (Gráficos) ou rode: pixellab
+Confira a integridade dos arquivos com: sha256sum -c SHA256SUMS
