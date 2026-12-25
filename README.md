@@ -11,6 +11,10 @@ de arquitetura, então também roda em ARM e RISC-V onde houver PyQt5.
 Toda a IA roda **no seu computador, sem internet**. A internet serve só para baixar modelos,
 se você preferir isso a instalar o pacote `pixellab-ia`.
 
+**Baixar:** a última versão fica em [Releases](https://github.com/dbtechnologia/pixellab/releases): pacotes do
+pouOS (64 e 32 bits, com os modelos de IA), `.deb` do Debian/Ubuntu e código-fonte. Tudo é montado e testado pelo
+GitHub Actions a partir do código deste repositório (veja [Como é construído](#como-é-construído)).
+
 ---
 
 ## O que mudou na 2.0
@@ -131,6 +135,13 @@ sh packaging/freebsd/build-pkg.sh && sudo pkg add dist/pixellab-2.0.0.pkg
 ```
 
 ### pouOS
+O PixelLab já vem no pouOS 1.0. Para instalar ou atualizar a partir da Release:
+```sh
+doas sh instalar-pouos.sh          # escolhe pixellab-<versão>-pouos64.pkg ou -pouos32.pkg pela arquitetura
+```
+O pacote é do mesmo tipo do sistema (pkg do FreeBSD 15.1 no 64 bits e 14.5 no 32 bits), traz os modelos de IA e usa
+as bibliotecas que o pouOS já tem (Python 3.12, PyQt5, numpy, Pillow, OpenCV).
+
 O PixelLab reconhece o pouOS pelo `/etc/os-release` e:
 - usa a GPU diretamente pelo OpenGL e OpenCL quando disponível;
 - escolhe o perfil de desempenho pelo hardware (Intel/AMD, ARM, RISC-V);
@@ -205,6 +216,19 @@ packaging/            .deb (programa e modelos), FreeBSD (pkg e ports)
 ```
 Testes: `python3 tests/test_core.py && python3 tests/test_formats.py && python3 tests/test_gui.py` (sem tela) ·
 Benchmark: `python3 tests/benchmark.py PASTA_DE_FOTOS PASTA_SINTÉTICA`
+
+## Como é construído
+O trabalho segue o mesmo formato do projeto do pouOS ([docs/LEIA-PRIMEIRO.md](docs/LEIA-PRIMEIRO.md)).
+O workflow [`construir.yml`](.github/workflows/construir.yml) roda a cada envio:
+1. baixa os modelos de IA das fontes oficiais e confere as somas SHA-256 (`scripts/preparar-modelos.py`);
+2. testa no Ubuntu com as mesmas versões de bibliotecas do pouOS e com os pacotes do próprio Ubuntu;
+3. monta os pacotes do pouOS em VMs FreeBSD 15.1 e 14.5, instala e testa a cópia instalada
+   (`packaging/pouos/`);
+4. monta e instala os `.deb`;
+5. numa tag `v<versão>`, publica a Release (`scripts/montar-entrega.sh`);
+6. abre uma issue com o resultado, rótulo `actions` (`scripts/aviso-issue.sh`).
+
+Os arquivos da entrega 1.0.0 continuam na raiz do repositório (`INSTALAR.txt` e os pacotes 1.0.0).
 
 Licença do PixelLab: MIT. Modelos: veja `packaging/models/LICENSES.md`.
 
