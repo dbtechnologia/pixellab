@@ -1,0 +1,287 @@
+# PixelLab — construção a partir do código-fonte, testes e publicação.
+#
+# Cada execução:
+#   1. baixa os modelos de IA das fontes oficiais (conferidos por SHA-256) — guardados em cache;
+#   2. testa o código no Ubuntu com as MESMAS versões de bibliotecas do pouOS (Python 3.12, numpy 2.4,
+#      Pillow 13, OpenCV 4.13) e com os pacotes do próprio Ubuntu;
+#   3. monta os pacotes do pouOS (pkg do FreeBSD) em VMs FreeBSD 15.1 (pouos64) e 14.5 (pouos32),
+#      instala e testa a cópia instalada;
+#   4. monta os .deb do Debian/Ubuntu e testa a instalação;
+#   5. numa tag v* (ou pedido manual com « publicar »), publica tudo numa Release;
+#   6. abre uma issue com o resultado (erro ou conclusão) — o resumo que a próxima sessão lê.
+name: Construir e testar
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths-ignore: ["docs/**", "*.md"]
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar a Release da versão atual"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: construir-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MODELOS: modelos-baixados
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  modelos:
+    name: Modelos de IA
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      chave: ${{ steps.chave.outputs.chave }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: chave
+        run: echo "chave=modelos-${{ hashFiles('pixellab/core/ai/engine.py', 'scripts/preparar-modelos.py') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: ${{ env.MODELOS }}
+          key: ${{ steps.chave.outputs.chave }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Baixar e conferir
+        run: |
+          mkdir -p logs
+          pip install -q "numpy>=2.4,<2.5" onnx onnxruntime
+          python scripts/preparar-modelos.py "$MODELOS" 2>&1 | tee logs/modelos.log
+          test "${PIPESTATUS[0]}" = 0
+          ls -la "$MODELOS"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-modelos
+          path: logs/
+          retention-days: 14
+
+  testes:
+    name: Testes (${{ matrix.nome }})
+    needs: modelos
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: versões do pouOS
+            id: pouos
+          - nome: Ubuntu com pacotes do sistema
+            id: ubuntu
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.MODELOS }}
+          key: ${{ needs.modelos.outputs.chave }}
+          fail-on-cache-miss: true
+      - name: Ferramentas do sistema
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb poppler-utils librsvg2-bin libgl1-mesa-dri libegl1 libxkbcommon-x11-0 \
+               libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+               libxcb-xinerama0 libxcb-xfixes0 libxcb-cursor0 fonts-dejavu-core
+      - uses: actions/setup-python@v7
+        if: matrix.id == 'pouos'
+        with:
+          python-version: "3.12"
+      - name: Bibliotecas iguais às do pouOS
+        if: matrix.id == 'pouos'
+        run: |
+          pip install -q "numpy>=2.4,<2.5" "pillow>=13,<14" "opencv-contrib-python-headless>=4.13,<5" "PyQt5>=5.15,<5.16" onnxruntime
+          echo "PY=python" >> "$GITHUB_ENV"
+      - name: Pacotes do Ubuntu
+        if: matrix.id == 'ubuntu'
+        run: |
+          sudo apt-get install -y -q python3-pyqt5 python3-pyqt5.qtsvg python3-numpy python3-pil python3-opencv
+          echo "PY=/usr/bin/python3" >> "$GITHUB_ENV"
+      - name: Testes
+        env:
+          PIXELLAB_MODELS: ${{ github.workspace }}/modelos-baixados
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          mkdir -p logs
+          set -o pipefail
+          {
+            $PY -c "import sys, numpy, PIL, cv2, PyQt5.QtCore as q; print(sys.version.split()[0], 'numpy', numpy.__version__, 'Pillow', PIL.__version__, 'OpenCV', cv2.__version__, 'PyQt', q.PYQT_VERSION_STR)"
+            $PY tests/test_core.py
+            $PY tests/test_core.py --legacy-numpy
+            $PY tests/test_formats.py
+            $PY tests/test_gui.py logs/capturas-${{ matrix.id }}
+          } 2>&1 | tee logs/testes-${{ matrix.id }}.log
+      - name: Interface com OpenGL (Xvfb)
+        if: matrix.id == 'ubuntu'
+        env:
+          PIXELLAB_MODELS: ${{ github.workspace }}/modelos-baixados
+          QT_QPA_PLATFORM: xcb
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1600x1000x24 +extension GLX" $PY tests/test_gui.py logs/capturas-gl 2>&1 | tee logs/testes-gl.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-testes-${{ matrix.id }}
+          path: logs/
+          retention-days: 14
+
+  pouos:
+    name: Pacote do pouOS (${{ matrix.edicao }})
+    needs: modelos
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edicao: pouos64
+            release: "15.1"
+          - edicao: pouos32
+            release: "14.5"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.MODELOS }}
+          key: ${{ needs.modelos.outputs.chave }}
+          fail-on-cache-miss: true
+      - name: VM FreeBSD ${{ matrix.release }} — montar, instalar e testar
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: ${{ matrix.release }}
+          sync: rsync
+          copyback: true
+          mem: 6144
+          prepare: |
+            env ASSUME_ALWAYS_YES=yes pkg bootstrap -f >/dev/null 2>&1 || true
+            pkg install -y python312 py312-qt5-pyqt py312-numpy py312-pillow opencv qt5-svg poppler-utils \
+                dejavu desktop-file-utils shared-mime-info
+          run: |
+            sh packaging/pouos/testar-na-vm.sh ${{ matrix.edicao }}
+      - name: Resultado
+        run: |
+          st=$(cat logs/pouos-${{ matrix.edicao }}.status 2>/dev/null || echo 99)
+          echo "status: $st"
+          ls -la dist/ || true
+          test "$st" = 0
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: pacote-${{ matrix.edicao }}
+          path: dist/*.pkg
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-pouos-${{ matrix.edicao }}
+          path: logs/
+          retention-days: 14
+
+  debian:
+    name: Pacotes Debian/Ubuntu
+    needs: modelos
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.MODELOS }}
+          key: ${{ needs.modelos.outputs.chave }}
+          fail-on-cache-miss: true
+      - name: Montar, conferir e instalar
+        run: |
+          mkdir -p logs
+          set -o pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q lintian xvfb fonts-dejavu-core
+          {
+            sh packaging/debian/build-deb.sh
+            sh packaging/debian/build-ia-deb.sh "$MODELOS"
+            lintian --no-tag-display-limit dist/pixellab_*_all.deb
+            lintian dist/pixellab-ia_*_all.deb
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q ./dist/pixellab_*_all.deb ./dist/pixellab-ia_*_all.deb
+            pixellab --version
+            pixellab --cli info
+            mkdir -p /tmp/t && cp -R tests /tmp/t/
+            PYTHONPATH=/usr/share/pixellab QT_QPA_PLATFORM=offscreen /usr/bin/python3 /tmp/t/tests/test_gui.py logs/capturas-deb
+          } 2>&1 | tee logs/debian.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacotes-debian
+          path: dist/*.deb
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-debian
+          path: logs/
+          retention-days: 14
+
+  publicar:
+    name: Publicar a Release
+    needs: [testes, pouos, debian]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publicar)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      url: ${{ steps.rel.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "paco*"
+          path: dist
+          merge-multiple: true
+      - name: Montar a entrega
+        run: sh scripts/montar-entrega.sh dist
+      - id: rel
+        name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' pixellab/__init__.py)
+          TAG="v$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "PixelLab $V" --notes-file dist/NOTAS.md --target "$GITHUB_SHA"
+          fi
+          echo "url=$(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_OUTPUT"
+
+  aviso:
+    name: Aviso (issue)
+    needs: [modelos, testes, pouos, debian, publicar]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: logs-*
+          path: logs
+        continue-on-error: true
+      - name: Abrir a issue com o resultado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTADOS: >-
+            modelos=${{ needs.modelos.result }}
+            testes=${{ needs.testes.result }}
+            pouos=${{ needs.pouos.result }}
+            debian=${{ needs.debian.result }}
+            publicar=${{ needs.publicar.result }}
+          RELEASE: ${{ needs.publicar.outputs.url }}
+        run: sh scripts/aviso-issue.sh

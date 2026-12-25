@@ -41,6 +41,7 @@ def shot(w, name):
 
 # fotos de exemplo
 pdir = "/tmp/plt/photos"
+os.makedirs(pdir, exist_ok=True)
 prompts = ["pôr do sol nas montanhas com floresta", "noite estrelada sobre o mar com lua",
            "campo de flores na primavera", "deserto com dunas ao entardecer", "montanhas com neve ao amanhecer"]
 for i, p in enumerate(prompts):
