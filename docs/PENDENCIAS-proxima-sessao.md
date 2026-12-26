@@ -18,6 +18,12 @@
   Corrigido em `bin/pixellab`. **O lançador do pouOS 1.0 (ISO de 16/12) tem o mesmo problema**: vale levar o
   lançador novo para `PouOS/sistema/*/usr/local/bin/pixellab` na próxima rodada do pouOS.
 
+## Correções da revisão automática do PR #2 (26/12, commit 9b62ea8)
+- Serviço local aceita `Authorization: Bearer` (o documentado); `install.sh --ia` abre o .deb com dpkg-deb/ar;
+  `--onnx`/`--heif` instalam no lugar certo; `baixar-modelos` confere e converte o detector de textos como o pacote;
+  PSB com camadas (abrir, abrir como foto, gravar); miniaturas de RAW/HEIC/PSB/SVG/PDF na galeria; exemplo do
+  `comando` no README. Testes novos para o serviço e o PSB.
+
 ## Decisões de 25/12
 - Trabalhar no GitHub, no mesmo formato do projeto do pouOS (ver `docs/LEIA-PRIMEIRO.md`).
 - Saída no formato do pouOS: pacotes pkg `pouos64` e `pouos32`, com modelos de IA, montados e testados em VMs
