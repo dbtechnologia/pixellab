@@ -66,6 +66,8 @@ for ext in ("psd", "ora"):
     meta = (ext == "psd") or ([b[2] for b in back] == [l[2] for l in L] and [b[4] for b in back] == [l[4] for l in L]
                               and all(abs(b[3] - l[3]) < 0.01 for b, l in zip(back, L)))
     report("camadas %s" % ext, (W, H) == doc.layers[0].size and names == [l[0] for l in L] and same and meta, str(names))
+    flat = formats.load(p)                       # aberto como foto (Fotos, Quadro, linha de comando): imagem combinada
+    report("camadas %s aberto achatado" % ext, flat.size == (W, H), str(flat.size))
 # PSD aberto por ferramenta independente (psd-tools se houver), GIMP?
 try:
     from psd_tools import PSDImage

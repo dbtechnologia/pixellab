@@ -71,7 +71,7 @@ jobs:
   testes:
     name: Testes (${{ matrix.nome }})
     needs: modelos
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.so }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -79,8 +79,12 @@ jobs:
         include:
           - nome: versões do pouOS
             id: pouos
+            # o Qt 5.15 das rodas do PyPI quebra ao abrir no Ubuntu 26.04 (falha de segmentação ao criar a
+            # QApplication, sem relação com o PixelLab); a interface com o PyQt5 do FreeBSD é testada nas VMs
+            so: ubuntu-24.04
           - nome: Ubuntu com pacotes do sistema
             id: ubuntu
+            so: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6

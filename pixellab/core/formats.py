@@ -388,8 +388,12 @@ def load(path):
                     img = Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8), "L")
             if alt is not None:
                 return alt
-    if getattr(img, "is_animated", False):
-        img.seek(0)
+    if getattr(img, "is_animated", False) and img.format != "PSD":
+        try:                                   # GIF/WebP/TIFF animados: o 1º quadro
+            img.seek(0)
+        except EOFError:
+            pass
+    # PSD com várias camadas: o que fica aberto, sem seek, é a imagem combinada (o Pillow 13 recusa seek(0) no PSD)
     img, exif = _oriented(img)
     img = _to_srgb(img)
     out = img.convert("RGBA")
