@@ -125,7 +125,7 @@ def main(argv):
         if ext not in writable:            # RAW, HEIC sem codificador, PDF, SVG de origem… → formato aberto
             ext = "png" if arr[..., 3].min() < 1 else "jpg"
         if cmd == "converter":
-            if src.lower().endswith((".psd", ".ora")) and ext in ("psd", "ora"):
+            if src.lower().endswith((".psd", ".psb", ".ora")) and ext in ("psd", "psb", "ora"):
                 W, H, layers = formats.load_layers(src)
                 out = _out_path(src, a.saida if len(files) == 1 or not a.saida else a.saida.rstrip(os.sep) + os.sep, "", ext)
                 formats.save(None, out, layers=[t[:5] for t in layers])

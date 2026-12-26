@@ -84,4 +84,25 @@ assert names == ["adjust", "remove_bg", "vignette"], acts
 # serviço para a IA do sistema: manifesto de ferramentas
 from pixellab import service
 man = service.manifest(); assert len(man["tools"]) >= 8 and all("name" in t["function"] for t in man["tools"])
+# serviço local: aceita Authorization: Bearer (documentado) e X-PixelLab-Token; recusa chave errada
+import threading, urllib.request, urllib.error, json as _json, socket
+os.environ["XDG_CONFIG_HOME"] = os.path.join(tmp, "cfg")
+_s = socket.socket(); _s.bind(("127.0.0.1", 0)); porta = _s.getsockname()[1]; _s.close()
+threading.Thread(target=service.serve, args=(porta,), daemon=True).start()
+import time as _t
+for _i in range(50):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:%d/tools" % porta, timeout=2); break
+    except Exception:
+        _t.sleep(0.1)
+chave = service.get_token()
+def _status(headers):
+    req = urllib.request.Request("http://127.0.0.1:%d/status" % porta, headers=headers)
+    try:
+        return urllib.request.urlopen(req, timeout=30).status
+    except urllib.error.HTTPError as e:
+        return e.code
+assert _status({"Authorization": "Bearer " + chave}) == 200
+assert _status({"X-PixelLab-Token": chave}) == 200
+assert _status({"Authorization": "Bearer errada"}) == 401 and _status({}) == 401
 print("núcleo OK", "(numpy antigo simulado)" if "--legacy-numpy" in sys.argv else "")

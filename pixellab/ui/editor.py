@@ -251,6 +251,7 @@ class ExportDialog(QDialog):
         self.q.setEnabled(ext in ("jpg", "webp", "avif", "heic", "jp2", "pdf"))
         self.meta.setEnabled(ext in ("jpg", "webp", "tif", "png"))
         notes = {"psd": "Mantém camadas, nomes, opacidade, modos de mesclagem e visibilidade (máscaras são aplicadas).",
+                 "psb": "Como o PSD, para imagens acima de 30 000 px.",
                  "ora": "Mantém camadas: abre no GIMP, Krita e MyPaint.",
                  "svg": "A imagem é vetorizada. Para controlar cores e detalhes use Imagem ▸ Vetorizar.",
                  "jpg": "Sem transparência: áreas transparentes ficam brancas.",
@@ -1096,7 +1097,7 @@ class EditorMode(QWidget):
             low = path.lower()
             if low.endswith(".plab"):
                 d = Document.load_project(path)
-            elif low.endswith((".psd", ".ora")):
+            elif low.endswith((".psd", ".psb", ".ora")):
                 from ..core import formats
                 W, H, layers = formats.load_layers(path)
                 d = Document.from_layers(W, H, layers)
@@ -1173,7 +1174,7 @@ class EditorMode(QWidget):
         k = int(dlg.scale.currentText()[:-1]) / 100.0
         doc, q, bits = self.doc, dlg.q.value(), 16 if dlg.bits16.isChecked() else 8
         exif = getattr(doc, "exif", None) if dlg.meta.isChecked() else None
-        layered = path.lower().endswith((".psd", ".ora"))
+        layered = path.lower().endswith((".psd", ".psb", ".ora"))
         layers = doc.export_layers() if layered else None
         arr = None if layered else doc.flatten()
 

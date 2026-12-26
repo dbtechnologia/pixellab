@@ -41,6 +41,8 @@ MODELS = {
     "textdet": {
         "file": "text_detection_ppocrv3.onnx", "size": 2423382,
         "sha256": "17ca46a5382e338997cb1828fdf9120aae4445792eb2b36b1c53065f9bdd81c7",
+        # soma do arquivo de origem; o salvo ganha a saída 1×1×H×W que o OpenCV 4.6 aceita (_sem_squeeze)
+        "sha256_origem": "03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587",
         "url": "https://huggingface.co/opencv/text_detection_ppocr/resolve/main/text_detection_en_ppocrv3_2023may.onnx",
         "name": "Detecção de textos (PP-OCRv3)", "license": "Apache-2.0",
         "task": "text", "input": 960, "output": None, "backends": ("ort", "cv"),
@@ -228,13 +230,48 @@ def download(model_id, progress=None, cancelled=None):
     if m["url"].endswith(".zip"):
         _extract_onnx_from_zip(tmp, dst)
         os.remove(tmp)
+    elif m.get("sha256_origem"):
+        if _sha256(tmp) != m["sha256_origem"]:
+            os.remove(tmp)
+            raise RuntimeError("O arquivo baixado não confere (soma de verificação).")
+        try:
+            _sem_squeeze(tmp, dst)          # mesmo arquivo do pacote (precisa do pacote onnx)
+            os.remove(tmp)
+        except ImportError:
+            os.replace(tmp, dst)            # original: roda no ONNX Runtime e no OpenCV 4.7 ou mais novo
     else:
-        if m.get("sha256") and model_id != "textdet" and _sha256(tmp) != m["sha256"]:
+        if m.get("sha256") and _sha256(tmp) != m["sha256"]:
             os.remove(tmp)
             raise RuntimeError("O arquivo baixado não confere (soma de verificação).")
         os.replace(tmp, dst)
     release_all()
+    if m.get("sha256_origem"):              # confere que este computador consegue rodar o modelo
+        try:
+            import numpy as np
+            net(model_id).run([np.zeros((1, 3, 64, 64), np.float32)])
+        except Exception:
+            release_all()
+            os.remove(dst)
+            raise RuntimeError("Este modelo precisa do ONNX Runtime ou do pacote onnx neste computador "
+                               "(pip install onnx) — ou instale os modelos pelo pacote pixellab-ia.")
     return dst
+
+
+def _sem_squeeze(src, dst):
+    """Tira os Squeeze finais do detector PP-OCRv3: saída 1×1×H×W, com os mesmos valores."""
+    import onnx
+    m = onnx.load(src)
+    g = m.graph
+    prod = {o: n for n in g.node for o in n.output}
+    cur = g.output[0].name
+    while cur in prod and prod[cur].op_type == "Squeeze":
+        n = prod[cur]
+        cur = n.input[0]
+        g.node.remove(n)
+    out = onnx.helper.make_tensor_value_info(cur, onnx.TensorProto.FLOAT, ["N", "C", "H", "W"])
+    del g.output[:]
+    g.output.extend([out])
+    onnx.save(m, dst)
 
 
 def _extract_onnx_from_zip(zpath, dst):

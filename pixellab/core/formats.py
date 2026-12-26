@@ -26,7 +26,7 @@ from PIL import Image, ImageOps
 
 RAW_EXT = ("cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "dng", "orf", "rw2", "raf", "pef", "srw", "x3f", "erf",
            "kdc", "mrw", "3fr", "iiq", "rwl")
-LAYERED = ("psd", "ora", "kra")
+LAYERED = ("psd", "psb", "ora", "kra")
 
 
 def _have(mod):
@@ -65,7 +65,7 @@ def avif_support():
 def import_formats():
     """[(descrição, [extensões])] disponíveis neste computador."""
     f = [("Imagens comuns", ["png", "jpg", "jpeg", "jpe", "webp", "bmp", "gif", "tif", "tiff", "ico", "tga", "ppm", "pgm", "pbm", "pnm"]),
-         ("Camadas (Photoshop, OpenRaster, Krita)", ["psd", "ora", "kra"]),
+         ("Camadas (Photoshop PSD/PSB, OpenRaster, Krita)", ["psd", "psb", "ora", "kra"]),
          ("RAW de câmera", list(RAW_EXT))]
     if _pillow_feature("jpg_2000"):
         f.append(("JPEG 2000", ["jp2", "j2k", "jpx"]))
@@ -100,6 +100,7 @@ def export_formats():
          ("webp", "WebP (web, com ou sem perdas)", "webp", False, True),
          ("tif", "TIFF (impressão, LZW)", "tif", True, True),
          ("psd", "Photoshop PSD (com camadas)", "psd", False, True),
+         ("psb", "Photoshop PSB (com camadas, imagens enormes)", "psb", False, True),
          ("ora", "OpenRaster (camadas: GIMP, Krita, MyPaint)", "ora", False, True),
          ("pdf", "PDF", "pdf", False, False),
          ("svg", "SVG (vetorizado)", "svg", False, True),
@@ -370,6 +371,8 @@ def load(path):
             raise RuntimeError("Para abrir %s instale o OpenCV (python3-opencv)." % ext.upper())
         if img is None:
             raise RuntimeError("Este OpenCV não lê %s." % ext.upper())
+    elif ext == "psb":
+        img = _flatten_layers(*load_layers(path))
     elif ext in ("ora", "kra"):
         with zipfile.ZipFile(path) as z:
             name = "mergedimage.png" if "mergedimage.png" in z.namelist() else "Thumbnails/thumbnail.png"
@@ -407,7 +410,7 @@ def load_layers(path):
     ext = path.rsplit(".", 1)[-1].lower()
     if ext == "ora":
         return _read_ora(path)
-    if ext == "psd":
+    if ext in ("psd", "psb"):
         return _read_psd(path)
     img = load(path)
     return img.width, img.height, [(os.path.basename(path), np.asarray(img, np.uint8).copy(), True, 1.0, "normal")]
@@ -561,6 +564,21 @@ def _psd_parse(path):
     return W, H, layers
 
 
+def _flatten_layers(W, H, layers):
+    """Composição das camadas visíveis (opacidade, modo e máscara), para abrir como foto."""
+    from .imaging import composite_over
+    comp = np.zeros((H, W, 4), np.float32)
+    for t in layers:
+        nm, px, vis, op, blend = t[:5]
+        if not vis:
+            continue
+        a = px.astype(np.float32) / 255.0
+        if len(t) > 5 and t[5] is not None:
+            a[..., 3] *= t[5].astype(np.float32) / 255.0
+        comp = composite_over(a, comp, op, blend)
+    return Image.fromarray(np.clip(comp * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA")
+
+
 def _read_psd(path):
     try:
         W, H, layers = _psd_parse(path)
@@ -578,13 +596,13 @@ def _read_psd(path):
 def save(img_or_arr, path, quality=92, bits=8, exif=None, layers=None, keep_alpha=True):
     """Salva no formato da extensão. 'layers' (lista do documento) é usado por PSD/ORA."""
     ext = path.rsplit(".", 1)[-1].lower()
-    if ext in ("psd", "ora") and not layers:
+    if ext in ("psd", "psb", "ora") and not layers:
         a = img_or_arr if isinstance(img_or_arr, np.ndarray) else np.asarray(img_or_arr.convert("RGBA"), np.float32) / 255.0
         if a.shape[2] == 3:
             a = np.concatenate([a, np.ones(a.shape[:2] + (1,), a.dtype)], 2)
         layers = [("Imagem", np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8), True, 1.0, "normal")]
-    if ext in ("psd", "ora"):
-        return (write_psd if ext == "psd" else write_ora)(path, layers)
+    if ext in ("psd", "psb", "ora"):
+        return write_ora(path, layers) if ext == "ora" else write_psd(path, layers, psb=(ext == "psb"))
     if isinstance(img_or_arr, np.ndarray):
         arr = img_or_arr
         img = Image.fromarray(np.clip(arr * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA" if arr.shape[2] == 4 else "RGB")
@@ -695,9 +713,11 @@ def write_ora(path, layers):
         z.writestr("Thumbnails/thumbnail.png", buf.getvalue(), zipfile.ZIP_DEFLATED)
 
 
-def write_psd(path, layers):
+def write_psd(path, layers, psb=False):
     """Photoshop PSD com camadas (RGBA 8 bits, sem compressão), compatível com
-    Photoshop, GIMP, Krita, Affinity e Photopea."""
+    Photoshop, GIMP, Krita, Affinity e Photopea. psb=True grava o formato grande (PSB),
+    que aceita imagens acima de 30 000 px."""
+    L = ">Q" if psb else ">I"
     W, H = layers[0][1].shape[1], layers[0][1].shape[0]
     keys = {"normal": b"norm", "multiply": b"mul ", "screen": b"scrn", "overlay": b"over", "soft_light": b"sLit",
             "darken": b"dark", "lighten": b"lite", "difference": b"diff", "color_dodge": b"div ", "color_burn": b"idiv"}
@@ -716,12 +736,12 @@ def write_psd(path, layers):
         ids = [-1, 0, 1, 2]
         rec = struct.pack(">iiii", t, l, b, r) + struct.pack(">H", 4)
         for cid, d in zip(ids, data):
-            rec += struct.pack(">hI", cid, d.size + 2)
+            rec += struct.pack(">h", cid) + struct.pack(L, d.size + 2)
         nm = name.encode("mac_roman", "replace")[:255]
         pstr = bytes([len(nm)]) + nm
         pstr += b"\x00" * ((4 - len(pstr) % 4) % 4)
         uni = name.encode("utf-16-be")
-        luni = b"8BIMluni" + struct.pack(">I", 4 + len(uni) + 2) + struct.pack(">I", len(name)) + uni + b"\x00\x00"
+        luni = b"8BIMluni" + struct.pack(">I", 4 + len(uni) + 2) + struct.pack(">I", len(uni) // 2) + uni + b"\x00\x00"
         if len(luni) % 2:
             luni += b"\x00"
         extra = struct.pack(">I", 0) + struct.pack(">I", 0) + pstr + luni
@@ -736,14 +756,14 @@ def write_psd(path, layers):
     layer_info = struct.pack(">h", -len(layers)) + recs + chans
     if len(layer_info) % 2:
         layer_info += b"\x00"
-    layer_info = struct.pack(">I", len(layer_info)) + layer_info
+    layer_info = struct.pack(L, len(layer_info)) + layer_info
     lmi = layer_info + struct.pack(">I", 0)
     merged = np.clip(comp * 255 + 0.5, 0, 255).astype(np.uint8)
     with open(path, "wb") as f:
-        f.write(b"8BPS" + struct.pack(">H", 1) + b"\x00" * 6 + struct.pack(">HIIHH", 4, H, W, 8, 3))
+        f.write(b"8BPS" + struct.pack(">H", 2 if psb else 1) + b"\x00" * 6 + struct.pack(">HIIHH", 4, H, W, 8, 3))
         f.write(struct.pack(">I", 0))                    # dados do modo de cor
         f.write(struct.pack(">I", 0))                    # recursos da imagem
-        f.write(struct.pack(">I", len(lmi)) + lmi)
+        f.write(struct.pack(L, len(lmi)) + lmi)
         f.write(struct.pack(">H", 0))                    # imagem combinada, sem compressão
         for c in (0, 1, 2, 3):
             f.write(np.ascontiguousarray(merged[..., c]).tobytes())

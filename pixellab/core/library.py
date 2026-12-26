@@ -9,7 +9,7 @@ from .paths import edits_dir
 
 from .formats import RAW_EXT
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".heic", ".heif", ".avif",
-             ".jp2", ".tga", ".psd", ".exr", ".hdr") + tuple("." + e for e in RAW_EXT)
+             ".jp2", ".tga", ".psd", ".psb", ".exr", ".hdr") + tuple("." + e for e in RAW_EXT)
 
 
 def list_images(folder):

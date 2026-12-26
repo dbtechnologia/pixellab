@@ -8,6 +8,7 @@
 #   sudo ./install.sh --onnx       instala também o ONNX Runtime (x86_64/ARM64, requer internet)
 #   sudo ./install.sh --heif       instala pillow-heif (abrir e salvar HEIC/AVIF; requer internet)
 set -e
+ORIG=$(pwd)            # caminhos relativos dos argumentos (--ia) valem a partir daqui
 cd "$(dirname "$0")"
 
 DEPS=1
@@ -19,7 +20,8 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --no-deps) DEPS=0 ;;
         --user) USER_MODE=1; DEPS=0 ;;
-        --ia) shift; IA="$1" ;;
+        --ia) shift; IA="$1"
+              case "$IA" in /*) ;; *) IA="$ORIG/$IA" ;; esac ;;   # caminho absoluto (o desempacotamento muda de pasta)
         --onnx) ONNX=1 ;;
         --heif) HEIF=1 ;;
         -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
@@ -84,7 +86,14 @@ if [ -n "$IA" ]; then
     else
         T=$(mktemp -d)
         case "$IA" in
-            *.deb) (cd "$T" && tar -xf "$IA" && tar -xf data.tar.* ) ;;   # bsdtar/GNU tar leem o .deb
+            *.deb)   # .deb = arquivo ar com data.tar.* dentro; o tar do GNU não lê ar, o bsdtar (FreeBSD) lê
+                if command -v dpkg-deb >/dev/null 2>&1; then
+                    dpkg-deb -x "$IA" "$T"
+                elif command -v ar >/dev/null 2>&1; then
+                    (cd "$T" && ar x "$IA" && tar -xf data.tar.*)
+                else
+                    (cd "$T" && tar -xf "$IA" && tar -xf data.tar.*)
+                fi ;;
             *) (cd "$T" && tar -xf "$IA") ;;
         esac
         find "$T" -name "*.onnx" -exec cp {} "$MD"/ \;
@@ -92,14 +101,22 @@ if [ -n "$IA" ]; then
     fi
     ls "$MD"
 fi
+# pacotes Python opcionais: só para você (--user) ou para todos os usuários (instalação com sudo)
+pip_opcional() {
+    if [ "$USER_MODE" = 1 ]; then
+        python3 -m pip install --user "$1" 2>/dev/null || python3 -m pip install --user --break-system-packages "$1"
+    else
+        python3 -m pip install "$1" 2>/dev/null || python3 -m pip install --break-system-packages "$1"
+    fi
+}
 if [ "$ONNX" = 1 ]; then
     echo "==> Instalando ONNX Runtime (opcional, acelera a IA e ativa o LaMa)"
-    python3 -m pip install --user onnxruntime 2>/dev/null || python3 -m pip install --break-system-packages onnxruntime || \
+    pip_opcional onnxruntime || \
         echo "Aviso: ONNX Runtime não disponível para esta arquitetura; a IA continua pelo OpenCV." >&2
 fi
 if [ "$HEIF" = 1 ]; then
     echo "==> Instalando pillow-heif (HEIC/AVIF)"
-    python3 -m pip install --user pillow-heif 2>/dev/null || python3 -m pip install --break-system-packages pillow-heif || \
+    pip_opcional pillow-heif || \
         echo "Aviso: pillow-heif indisponível; HEIC/AVIF continuam abrindo se houver heif-convert (libheif)." >&2
 fi
 

@@ -21,17 +21,28 @@ from .widgets import Splitter, FlowBar
 
 
 def _thumbs(paths, size=160):
+    """Miniaturas da galeria. JPEG/PNG/WebP/TIFF pelo caminho rápido do Pillow (draft); RAW, HEIC, PSB, EXR,
+    SVG, PDF e o que o Pillow não abrir passam pelo leitor de formatos, como na abertura da foto."""
+    from PIL import ImageOps
+    from ..core import formats
+    lento = set(formats.RAW_EXT) | {"heic", "heif", "avif", "psb", "exr", "hdr", "svg", "pdf", "kra", "ora"}
     out = []
     for p in paths:
+        ext = p.rsplit(".", 1)[-1].lower() if "." in p else ""
         try:
+            if ext in lento:
+                raise ValueError(ext)
             im = Image.open(p)
             im.draft("RGB", (size * 2, size * 2))
-            from PIL import ImageOps
             im = ImageOps.exif_transpose(im).convert("RGBA")
-            im.thumbnail((size, size))
-            out.append((p, np.asarray(im, np.float32) / 255.0))
         except Exception:
-            out.append((p, None))
+            try:
+                im = formats.load(p)
+            except Exception:
+                out.append((p, None))
+                continue
+        im.thumbnail((size, size))
+        out.append((p, np.asarray(im, np.float32) / 255.0))
     return out
 
 

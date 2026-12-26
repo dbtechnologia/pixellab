@@ -7,7 +7,8 @@ Usado pelo GitHub Actions para montar os pacotes a partir das fontes oficiais
 (nada de modelo guardado no repositório). Cada arquivo é conferido pela soma
 SHA-256 publicada em pixellab/core/ai/engine.py; os dois modelos que precisam
 de conversão (Real-ESRGAN vem em .zip com pesos externos; o detector de textos
-ganha a saída 1×1×H×W que o OpenCV 4.6 do Debian/Ubuntu aceita) são conferidos
+ganha a saída 1×1×H×W que o OpenCV 4.6 do Debian/Ubuntu aceita, com a mesma conversão do
+aplicativo: engine._sem_squeeze) são conferidos
 também na origem e depois por uma execução de teste.
 Requer: numpy; onnx para as duas conversões (pip install onnx).
 """
@@ -20,12 +21,6 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pixellab.core.ai import engine  # noqa: E402
-
-# soma da origem (antes da conversão) dos dois modelos convertidos
-ORIGEM = {
-    "textdet": "03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587",
-}
-
 
 def sha256(p):
     h = hashlib.sha256()
@@ -45,23 +40,6 @@ def baixar(url, dst):
         except Exception as e:                     # rede instável no runner: tenta de novo
             print("  tentativa %d falhou: %s" % (tentativa + 1, e))
     raise RuntimeError("não foi possível baixar " + url)
-
-
-def sem_squeeze(src, dst):
-    """Tira os Squeeze finais do detector PP-OCRv3: saída 1×1×H×W (mesmos valores)."""
-    import onnx
-    m = onnx.load(src)
-    g = m.graph
-    prod = {o: n for n in g.node for o in n.output}
-    cur = g.output[0].name
-    while cur in prod and prod[cur].op_type == "Squeeze":
-        n = prod[cur]
-        cur = n.input[0]
-        g.node.remove(n)
-    out = onnx.helper.make_tensor_value_info(cur, onnx.TensorProto.FLOAT, ["N", "C", "H", "W"])
-    del g.output[:]
-    g.output.extend([out])
-    onnx.save(m, dst)
 
 
 def testar(mid, path):
@@ -105,11 +83,11 @@ def main(argv):
             baixar(m["url"], bruto)
             if m["url"].endswith(".zip"):
                 engine._extract_onnx_from_zip(bruto, dst)
-            elif mid in ORIGEM:
-                if sha256(bruto) != ORIGEM[mid]:
+            elif m.get("sha256_origem"):
+                if sha256(bruto) != m["sha256_origem"]:
                     raise RuntimeError("%s: a origem não confere" % mid)
                 try:
-                    sem_squeeze(bruto, dst)
+                    engine._sem_squeeze(bruto, dst)
                 except ImportError:
                     print("  (sem o pacote onnx: fica o modelo original, que roda no ONNX Runtime e no OpenCV 4.7+)")
                     shutil.copy(bruto, dst)

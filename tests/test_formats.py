@@ -57,13 +57,14 @@ lay = np.zeros_like(doc.layers[0].pixels); lay[100:300, 150:400] = (255, 40, 40,
 doc.add_layer(lay, "Retângulo"); doc.layers[-1].blend = "multiply"; doc.layers[-1].opacity = 0.7
 txt = np.zeros_like(lay); txt[350:420, 50:500] = (20, 60, 255, 255); doc.add_layer(txt, "Faixa azul"); doc.layers[-1].visible = False
 L = doc.export_layers()
-for ext in ("psd", "ora"):
+for ext in ("psd", "psb", "ora"):
     p = os.path.join(D, "camadas." + ext)
     formats.save(None, p, layers=L)
     W, H, back = formats.load_layers(p)
     names = [b[0] for b in back]
     same = all(np.abs(b[1].astype(int) - l[1].astype(int)).max() <= 1 for b, l in zip(back, L))
-    meta = (ext == "psd") or ([b[2] for b in back] == [l[2] for l in L] and [b[4] for b in back] == [l[4] for l in L]
+    meta = (ext in ("psd", "psb") and [b[2] for b in back] == [l[2] for l in L]
+            and [b[4] for b in back] == [l[4] for l in L]) or ([b[2] for b in back] == [l[2] for l in L] and [b[4] for b in back] == [l[4] for l in L]
                               and all(abs(b[3] - l[3]) < 0.01 for b, l in zip(back, L)))
     report("camadas %s" % ext, (W, H) == doc.layers[0].size and names == [l[0] for l in L] and same and meta, str(names))
     flat = formats.load(p)                       # aberto como foto (Fotos, Quadro, linha de comando): imagem combinada

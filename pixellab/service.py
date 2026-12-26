@@ -9,7 +9,8 @@ Expõe as ferramentas do PixelLab em JSON, só no próprio computador
 
 POST /run  {"tool": "remove_background", "args": {...}, "image": "<base64>" | "path": "/caminho",
             "output": "base64" | "/caminho/saida.png"}
-Cabeçalhos: Content-Type: application/json  e  X-PixelLab-Token: <chave>
+Cabeçalhos: Content-Type: application/json  e  Authorization: Bearer <chave>
+(também aceito: X-PixelLab-Token: <chave>)
 (o tipo JSON obrigatório impede que páginas da web chamem o serviço.)
 """
 import base64
@@ -135,7 +136,11 @@ def serve(port=7433, host="127.0.0.1"):
             self.wfile.write(body)
 
         def _auth(self):
-            if not secrets.compare_digest(self.headers.get("X-PixelLab-Token", ""), token):
+            dado = self.headers.get("X-PixelLab-Token", "")
+            auth = self.headers.get("Authorization", "")
+            if auth[:7].lower() == "bearer ":
+                dado = auth[7:].strip()
+            if not secrets.compare_digest(dado.encode("utf-8"), token.encode("utf-8")):
                 self._send(401, {"error": "chave inválida (veja %s)" % token_path()})
                 return False
             return True

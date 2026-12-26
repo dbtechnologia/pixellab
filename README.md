@@ -43,7 +43,7 @@ GitHub Actions a partir do código deste repositório (veja [Como é construído
 | | Abre | Salva |
 |---|---|---|
 | Comuns | PNG, JPEG, WebP, TIFF, BMP, GIF (1º quadro), ICO, TGA, PPM/PGM | PNG, JPEG progressivo, WebP (com ou sem perdas), TIFF (LZW), BMP, GIF, ICO (16 a 256 px), TGA, PPM |
-| Com camadas | **Photoshop PSD/PSB** (camadas, nomes Unicode, opacidade, modos de mesclagem, visibilidade, máscara de camada; RGB 8 e 16 bits, compressão RLE e ZIP), **OpenRaster .ora** (GIMP, Krita, MyPaint), Krita .kra (imagem combinada) | **PSD** e **OpenRaster** com camadas |
+| Com camadas | **Photoshop PSD/PSB** (camadas, nomes Unicode, opacidade, modos de mesclagem, visibilidade, máscara de camada; RGB 8 e 16 bits, compressão RLE e ZIP), **OpenRaster .ora** (GIMP, Krita, MyPaint), Krita .kra (imagem combinada) | **PSD**, **PSB** e **OpenRaster** com camadas |
 | Alta faixa tonal | PNG e TIFF 16 bits, OpenEXR e Radiance HDR (com ajuste de tom) | PNG e TIFF 16 bits |
 | Câmeras e celulares | RAW (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW e outros) com rawpy ou dcraw, ou a prévia em tamanho real que o próprio RAW traz; HEIC/HEIF e AVIF com pillow-heif ou libheif | AVIF e HEIC (com pillow-heif) |
 | Outros | SVG, PDF (1ª página, 300 dpi), JPEG 2000 | SVG (vetorizado), PDF, JPEG 2000 |
@@ -187,7 +187,7 @@ pixellab --cli aprimorar *.NEF --formato jpg -o reveladas/
 pixellab --cli converter iphone.heic --formato png
 pixellab --cli converter arte.psd --formato ora   # mantém as camadas
 pixellab --cli vetorizar logo.png --modo poster --cores 8
-pixellab --cli comando foto.jpg "aumente o contraste e deixe em preto e branco"
+pixellab --cli comando "aumente o contraste e deixe em preto e branco" foto.jpg
 pixellab --cli efeito aquarela foto.jpg --formato psd
 ```
 
