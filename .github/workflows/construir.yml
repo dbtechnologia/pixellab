@@ -274,7 +274,7 @@ jobs:
   aviso:
     name: Aviso (issue)
     needs: [modelos, testes, pouos, debian, publicar]
-    if: always()
+    if: always() && !cancelled()      # execução cancelada por uma mais nova: quem avisa é a nova
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
