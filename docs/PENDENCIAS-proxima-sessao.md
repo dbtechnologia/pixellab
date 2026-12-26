@@ -12,6 +12,12 @@
   entrega, byte a byte (as mesmas somas SHA-256, inclusive os dois convertidos). Isso também resolve, para o pouOS, a
   falta dos `.onnx` do PixelLab no repositório `PouOS` (item 3 do LEIA-PRIMEIRO de lá).
 
+## Correção encontrada pelo Actions (25/12)
+- **Lançador `pixellab`:** usava `python -m pixellab`, que põe a pasta atual na frente das outras. Rodado de dentro de
+  uma pasta com uma subpasta `pixellab` (o código-fonte baixado, por exemplo), abria aquela cópia e não a instalada.
+  Corrigido em `bin/pixellab`. **O lançador do pouOS 1.0 (ISO de 16/12) tem o mesmo problema**: vale levar o
+  lançador novo para `PouOS/sistema/*/usr/local/bin/pixellab` na próxima rodada do pouOS.
+
 ## Decisões de 25/12
 - Trabalhar no GitHub, no mesmo formato do projeto do pouOS (ver `docs/LEIA-PRIMEIRO.md`).
 - Saída no formato do pouOS: pacotes pkg `pouos64` e `pouos32`, com modelos de IA, montados e testados em VMs

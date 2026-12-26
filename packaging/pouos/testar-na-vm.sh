@@ -20,7 +20,10 @@ LOG="$SRC/logs/pouos-$ED.log"
     pkg info pixellab | head -5
     etapa "Reinstalar a mesma versão (atualização)"; sh packaging/pouos/instalar-pouos.sh "$SRC/$PKGF"
     pkg check -s pixellab
-    etapa "Lançador e linha de comando"
+    etapa "Lançador e linha de comando (de dentro da pasta do código: deve abrir a cópia instalada)"
+    if pixellab --cli modelos | grep "Pastas procuradas" | grep -q "$SRC/models"; then
+        echo "ERRO: o lançador abriu a cópia da pasta atual em vez da instalada"; exit 1
+    fi
     pixellab --version
     pixellab --cli info
     pixellab --cli formatos
@@ -28,9 +31,10 @@ LOG="$SRC/logs/pouos-$ED.log"
     etapa "Testes da cópia instalada (PYTHONPATH=/usr/local/share/pixellab)"
     rm -rf /tmp/t && mkdir -p /tmp/t && cp -R tests /tmp/t/
     export PYTHONPATH=/usr/local/share/pixellab QT_QPA_PLATFORM=offscreen
-    python3.12 /tmp/t/tests/test_core.py
-    python3.12 /tmp/t/tests/test_formats.py
-    python3.12 /tmp/t/tests/test_gui.py "$SRC/logs/capturas-$ED"
+    cd /tmp                       # fora da pasta do código: testa só a cópia instalada
+    python3.12 -X faulthandler /tmp/t/tests/test_core.py
+    python3.12 -X faulthandler /tmp/t/tests/test_formats.py
+    python3.12 -X faulthandler /tmp/t/tests/test_gui.py "$SRC/logs/capturas-$ED"
     etapa "IA de ponta a ponta pela linha de comando"
     python3.12 -c "import sys; sys.path.insert(0, '/usr/local/share/pixellab')
 from pixellab.core import generate, imaging

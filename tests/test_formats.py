@@ -88,7 +88,6 @@ e2 = Image.open(D + "/exif_out.jpg").getexif()
 report("EXIF preservado", e2.get(0x010F) == "PixelLab Teste", str(dict(e2)))
 report("perfil sRGB embutido", bool(Image.open(D + "/exif_out.jpg").info.get("icc_profile")))
 # importação extra
-subprocess.run(["rsvg-convert", "--version"], capture_output=True)
 for ext, maker in (("svg", lambda p: open(p, "w").write('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#3080ff"/><circle cx="100" cy="50" r="40" fill="#fff"/></svg>')),):
     p = D + "/x." + ext; maker(p)
     im = formats.load(p)

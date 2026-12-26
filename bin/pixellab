@@ -50,4 +50,6 @@ fi
 
 PYTHONPATH="$appdir${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH
-exec "$py" -m pixellab "$@"
+# « python -m » põe a pasta atual na frente de tudo: rodado de dentro de uma pasta que tenha uma subpasta
+# « pixellab » (o código-fonte baixado, por exemplo), abriria aquela cópia. Aqui a pasta do programa vem primeiro.
+exec "$py" -c 'import sys, runpy; sys.path[0] = sys.argv.pop(1); runpy.run_module("pixellab", run_name="__main__", alter_sys=True)' "$appdir" "$@"

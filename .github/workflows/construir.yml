@@ -114,14 +114,15 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           mkdir -p logs
-          set -o pipefail
-          {
-            $PY -c "import sys, numpy, PIL, cv2, PyQt5.QtCore as q; print(sys.version.split()[0], 'numpy', numpy.__version__, 'Pillow', PIL.__version__, 'OpenCV', cv2.__version__, 'PyQt', q.PYQT_VERSION_STR)"
-            $PY tests/test_core.py
-            $PY tests/test_core.py --legacy-numpy
-            $PY tests/test_formats.py
-            $PY tests/test_gui.py logs/capturas-${{ matrix.id }}
-          } 2>&1 | tee logs/testes-${{ matrix.id }}.log
+          L=logs/testes-${{ matrix.id }}.log
+          $PY -c "import sys, numpy, PIL, cv2, PyQt5.QtCore as q; print(sys.version.split()[0], 'numpy', numpy.__version__, 'Pillow', PIL.__version__, 'OpenCV', cv2.__version__, 'PyQt', q.PYQT_VERSION_STR)" 2>&1 | tee -a $L
+          falhas=""
+          for t in "tests/test_core.py" "tests/test_core.py --legacy-numpy" "tests/test_formats.py" "tests/test_gui.py logs/capturas-${{ matrix.id }}"; do
+            echo "== $t" | tee -a $L
+            $PY -X faulthandler $t >> $L 2>&1 || falhas="$falhas [$t]"
+            tail -3 $L
+          done
+          [ -z "$falhas" ] || { echo "falharam:$falhas" | tee -a $L; exit 1; }
       - name: Interface com OpenGL (Xvfb)
         if: matrix.id == 'ubuntu'
         env:
