@@ -9,7 +9,10 @@
    - tudo é montado e testado no GitHub Actions a partir do código-fonte (`.github/workflows/construir.yml`):
      nada de subir binários feitos à mão; os modelos de IA vêm das fontes oficiais, conferidos por SHA-256;
    - cada execução abre uma issue com o resultado (erro ou conclusão) e fecha a anterior, para gastar pouca cota da IA;
-   - uma tag `v<versão>` publica a Release.
+   - a Release é publicada quando se cria a Release `v<versão>` no site do GitHub (ou se envia a tag): o workflow
+     monta, testa e anexa os arquivos sozinho. A sessão do Claude não cria tags nem Releases (o envio de tags é
+     recusado pelo proxy e a criação pela API exige a aprovação do Guilherme): ele cria a Release no site;
+   - enquanto não há Release, os pacotes de cada execução ficam em « Artifacts » na página da execução (30 dias).
 4. Diferença em relação ao pouOS: os arquivos gerados são os do formato do pouOS, e não uma imagem de disco:
    - `pixellab-<versão>-pouos64.pkg`: pouOS 1.0 64 bits (FreeBSD 15.1, amd64), abi `FreeBSD:15:*`;
    - `pixellab-<versão>-pouos32.pkg`: pouOS 1.0 32 bits (FreeBSD 14.5, i386), abi `FreeBSD:14:*`;
