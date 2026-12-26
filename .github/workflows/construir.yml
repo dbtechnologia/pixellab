@@ -79,9 +79,7 @@ jobs:
         include:
           - nome: versões do pouOS
             id: pouos
-            # o Qt 5.15 das rodas do PyPI quebra ao abrir no Ubuntu 26.04 (falha de segmentação ao criar a
-            # QApplication, sem relação com o PixelLab); a interface com o PyQt5 do FreeBSD é testada nas VMs
-            so: ubuntu-24.04
+            so: ubuntu-latest
           - nome: Ubuntu com pacotes do sistema
             id: ubuntu
             so: ubuntu-latest
@@ -105,7 +103,9 @@ jobs:
       - name: Bibliotecas iguais às do pouOS
         if: matrix.id == 'pouos'
         run: |
-          pip install -q "numpy>=2.4,<2.5" "pillow>=13,<14" "opencv-contrib-python-headless>=4.13,<5" "PyQt5>=5.15,<5.16" onnxruntime
+          # sem o PyQt5 do PyPI: o Qt 5.15 dessas rodas quebra ao abrir no runner (falha de segmentação ao criar a
+          # aplicação, sem relação com o PixelLab); a interface com o PyQt5 do FreeBSD é testada nas VMs do pouOS
+          pip install -q "numpy>=2.4,<2.5" "pillow>=13,<14" "opencv-contrib-python-headless>=4.13,<5" onnxruntime
           echo "PY=python" >> "$GITHUB_ENV"
       - name: Pacotes do Ubuntu
         if: matrix.id == 'ubuntu'
@@ -119,9 +119,12 @@ jobs:
         run: |
           mkdir -p logs
           L=logs/testes-${{ matrix.id }}.log
-          $PY -c "import sys, numpy, PIL, cv2, PyQt5.QtCore as q; print(sys.version.split()[0], 'numpy', numpy.__version__, 'Pillow', PIL.__version__, 'OpenCV', cv2.__version__, 'PyQt', q.PYQT_VERSION_STR)" 2>&1 | tee -a $L
+          $PY -c "import sys, numpy, PIL, cv2; print(sys.version.split()[0], 'numpy', numpy.__version__, 'Pillow', PIL.__version__, 'OpenCV', cv2.__version__)" 2>&1 | tee -a $L
+          lista="tests/test_core.py|tests/test_core.py --legacy-numpy|tests/test_formats.py"
+          if $PY -c "import PyQt5.QtWidgets" 2>/dev/null; then lista="$lista|tests/test_gui.py logs/capturas-${{ matrix.id }}"; fi
           falhas=""
-          for t in "tests/test_core.py" "tests/test_core.py --legacy-numpy" "tests/test_formats.py" "tests/test_gui.py logs/capturas-${{ matrix.id }}"; do
+          IFS='|'; set -- $lista; unset IFS
+          for t in "$@"; do
             echo "== $t" | tee -a $L
             $PY -X faulthandler $t >> $L 2>&1 || falhas="$falhas [$t]"
             tail -3 $L

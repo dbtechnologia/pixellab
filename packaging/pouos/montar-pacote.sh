@@ -39,6 +39,10 @@ install -m 644 "$SRC/packaging/models/copyright" "$D/copyright"
 gzip -9n -c "$SRC/packaging/models/changelog" > "$D/changelog.gz"
 chmod 644 "$D/changelog.gz"
 
+# bytecode já compilado (abre mais rápido e o pkg delete não deixa __pycache__ para trás)
+PY=$(command -v python3.12 || command -v python3)
+"$PY" -m compileall -q -j 0 -d "$PREFIX/share/pixellab/pixellab" "$STAGE$PREFIX/share/pixellab/pixellab" >/dev/null
+
 PLIST="$STAGE/plist"
 (cd "$STAGE$PREFIX" && find . -type f | sed "s|^\./|$PREFIX/|" | LC_ALL=C sort) > "$PLIST"
 
@@ -87,6 +91,8 @@ update-mime-database $PREFIX/share/mime >/dev/null 2>&1 || true
 gtk-update-icon-cache -q -t -f $PREFIX/share/icons/hicolor >/dev/null 2>&1 || true
 EOD
   post-deinstall: <<EOD
+find $PREFIX/share/pixellab -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+find $PREFIX/share/pixellab -depth -type d -empty -exec rmdir {} \\; 2>/dev/null || true
 update-desktop-database -q $PREFIX/share/applications >/dev/null 2>&1 || true
 update-mime-database $PREFIX/share/mime >/dev/null 2>&1 || true
 EOD
