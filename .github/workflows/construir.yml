@@ -16,6 +16,8 @@ on:
     branches: ["**"]
     tags: ["v*"]
     paths-ignore: ["docs/**", "*.md"]
+  release:
+    types: [published]        # uma Release criada pelo site (ou pela API) monta e anexa os arquivos
   workflow_dispatch:
     inputs:
       publicar:
