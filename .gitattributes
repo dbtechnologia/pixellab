@@ -1,0 +1,6 @@
+pixellab-1.0.0-fonte.tar.gz export-ignore
+pixellab_1.0.0_all.deb export-ignore
+INSTALAR.txt export-ignore
+SHA256SUMS export-ignore
+instalar-freebsd.sh export-ignore
+*.onnx binary

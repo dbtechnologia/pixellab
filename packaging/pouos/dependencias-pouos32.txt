@@ -1,0 +1,9 @@
+# Dependências do PixelLab na edição pouos32 do pouOS 1.0 (i386), tiradas de PouOS/pacotes/i386.txt
+# nome versão origem
+opencv 4.13.0_10  graphics/opencv
+poppler-utils 26.04.0_2  graphics/poppler-utils
+py312-numpy 2.4.6_2,1  math/py-numpy
+py312-pillow 13.0.0_1  graphics/py-pillow
+py312-qt5-pyqt 5.15.11_2  devel/py-qt5-pyqt
+python312 3.12.16_1  lang/python312
+qt5-svg 5.15.19p5  graphics/qt5-svg

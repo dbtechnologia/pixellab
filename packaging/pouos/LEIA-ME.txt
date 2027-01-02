@@ -1,0 +1,64 @@
+PixelLab — pacotes para o pouOS / packages for pouOS
+=====================================================
+
+pixellab-VERSAO-pouos64.pkg   pouOS 1.0 64 bits (FreeBSD 15.1, amd64, Plasma)
+pixellab-VERSAO-pouos32.pkg   pouOS 1.0 32 bits (FreeBSD 14.5, i386, XFCE)
+pixellab_VERSAO_all.deb, pixellab-ia_VERSAO_all.deb   Debian e Ubuntu
+pixellab-VERSAO.tar.gz        código-fonte · source code
+SHA256SUMS                    somas de verificação · checksums
+
+[pt-BR] Português do Brasil
+  Instalar no pouOS: doas sh instalar-pouos.sh
+  O script escolhe o pacote certo (64 ou 32 bits), confere o SHA256SUMS e
+  mantém suas preferências. À mão: doas pkg add pixellab-VERSAO-pouos64.pkg
+  Os modelos de IA já vêm no pacote: tudo funciona sem internet.
+
+[pt] Português
+  Instalar no pouOS: doas sh instalar-pouos.sh
+  O script escolhe o pacote certo (64 ou 32 bits), verifica o SHA256SUMS e
+  mantém as suas preferências. Manualmente: doas pkg add pixellab-VERSAO-pouos64.pkg
+  Os modelos de IA vêm incluídos: tudo funciona sem internet.
+
+[fr] Français
+  Installer sur pouOS : doas sh instalar-pouos.sh
+  Le script choisit le bon paquet (64 ou 32 bits), vérifie SHA256SUMS et
+  conserve vos préférences. À la main : doas pkg add pixellab-VERSAO-pouos64.pkg
+  Les modèles d'IA sont inclus : tout fonctionne sans Internet.
+
+[es] Español
+  Instalar en pouOS: doas sh instalar-pouos.sh
+  El script elige el paquete correcto (64 o 32 bits), comprueba SHA256SUMS y
+  mantiene sus preferencias. A mano: doas pkg add pixellab-VERSAO-pouos64.pkg
+  Los modelos de IA vienen incluidos: todo funciona sin internet.
+
+[it] Italiano
+  Installare su pouOS: doas sh instalar-pouos.sh
+  Lo script sceglie il pacchetto giusto (64 o 32 bit), verifica SHA256SUMS e
+  mantiene le preferenze. A mano: doas pkg add pixellab-VERSAO-pouos64.pkg
+  I modelli di IA sono inclusi: tutto funziona senza internet.
+
+[de] Deutsch
+  Installation auf pouOS: doas sh instalar-pouos.sh
+  Das Skript wählt das passende Paket (64 oder 32 Bit), prüft SHA256SUMS und
+  behält Ihre Einstellungen. Manuell: doas pkg add pixellab-VERSAO-pouos64.pkg
+  Die KI-Modelle sind enthalten: alles funktioniert ohne Internet.
+
+[pl] Polski
+  Instalacja w pouOS: doas sh instalar-pouos.sh
+  Skrypt wybiera właściwy pakiet (64 lub 32 bity), sprawdza SHA256SUMS i
+  zachowuje ustawienia. Ręcznie: doas pkg add pixellab-VERSAO-pouos64.pkg
+  Modele SI są dołączone: wszystko działa bez internetu.
+
+[ja] 日本語
+  pouOS へのインストール: doas sh instalar-pouos.sh
+  スクリプトが正しいパッケージ（64 ビットまたは 32 ビット）を選び、SHA256SUMS を
+  確認し、設定はそのまま残ります。手動: doas pkg add pixellab-VERSAO-pouos64.pkg
+  AI モデルは同梱されているため、インターネットなしですべて動作します。
+
+[en] English
+  Install on pouOS: doas sh instalar-pouos.sh
+  The script picks the right package (64 or 32 bits), checks SHA256SUMS and
+  keeps your preferences. By hand: doas pkg add pixellab-VERSAO-pouos64.pkg
+  The AI models are included: everything works offline.
+
+Debian/Ubuntu: sudo apt install ./pixellab_VERSAO_all.deb ./pixellab-ia_VERSAO_all.deb
